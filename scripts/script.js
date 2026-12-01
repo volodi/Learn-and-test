@@ -1,21 +1,38 @@
 const GOOGLE_SHEET_URL = "https://script.google.com/macros/s/AKfycbxt9Jhs3dFk0N-oH2Q2LMOgXBsEQJrwZrCkIHYWT79hniNp6nHbxssX_OzC7SqIkMPW/exec";
+
+const AVAILABLE_TESTS = [
+    {
+        title: "8 клас: Розділ 2. Дані, інформація, безпека",
+        file: "questions/Class8Section2.json"
+    },
+    {
+        title: "10 клас: Шифрування даних (Цезар та Віженер)",
+        file: "questions/encryption10.json"
+    },
+    {
+        title: "Загальний тест",
+        file: "questions/questions.json"
+    }
+];
+
 let questions = [];
 let currentQuestionIndex = 0;
 let score = 0;
 let studentData = {};
 let selectedAnswerIndex = null;
-let isTestFinished = false; 
-
+let isTestFinished = false;
 
 const loginScreen = document.getElementById('login-screen');
 const quizScreen = document.getElementById('quiz-screen');
 const resultScreen = document.getElementById('result-screen');
 const questionText = document.getElementById('question-text');
-const questionImage = document.getElementById('question-image'); // Елемент картинки
+const questionImage = document.getElementById('question-image');
 const optionsContainer = document.getElementById('options-container');
 const nextBtn = document.getElementById('next-btn');
 const questionTracker = document.getElementById('question-tracker');
+const activeTestTitle = document.getElementById('active-test-title');
 const startBtn = document.getElementById('start-btn');
+const testSelect = document.getElementById('test-select');
 
 // Функція для випадкового перемішування масиву
 function shuffleArray(array) {
@@ -25,36 +42,58 @@ function shuffleArray(array) {
     }
 }
 
-async function loadQuestionsData() {
+// Заповнення випадаючого списку тестів при завантаженні сторінки
+function initTestSelector() {
+    testSelect.innerHTML = '';
+    AVAILABLE_TESTS.forEach((test, index) => {
+        const option = document.createElement('option');
+        option.value = index;
+        option.innerText = test.title;
+        testSelect.appendChild(option);
+    });
+    loadSelectedTest();
+}
+
+// Завантаження питань обраного тесту
+async function loadSelectedTest() {
+    const selectedTest = AVAILABLE_TESTS[testSelect.value];
+    startBtn.disabled = true;
+    startBtn.innerText = "Завантаження тесту...";
+
     try {
-        const response = await fetch('questions/Class8Section2.json');
-        if (!response.ok) throw new Error('Помилка завантаження');
+        const response = await fetch(selectedTest.file);
+        if (!response.ok) throw new Error('Помилка завантаження файлу');
         
         questions = await response.json();
-        
-        // ПЕРЕМІШУЄМО ПИТАННЯ ВІДРАЗУ ПІСЛЯ ЗАВАНТАЖЕННЯ
         shuffleArray(questions);
         
         startBtn.disabled = false;
         startBtn.innerText = "Почати тест";
     } catch (error) {
         console.error("Помилка:", error);
-        startBtn.innerText = "Помилка завантаження тестів";
+        startBtn.innerText = "Помилка завантаження файлу тесту";
     }
 }
 
-window.onload = loadQuestionsData;
+window.onload = initTestSelector;
 
 function startTest() {
     const name = document.getElementById('student-name').value.trim();
     const studentClass = document.getElementById('student-class').value.trim();
+    const selectedTest = AVAILABLE_TESTS[testSelect.value];
 
     if (!name || !studentClass) {
         alert("Будь ласка, введіть своє ПІБ та клас.");
         return;
     }
 
-    studentData = { name, class: studentClass };
+    studentData = {
+        name,
+        class: studentClass,
+        testTitle: selectedTest.title
+    };
+
+    activeTestTitle.innerText = selectedTest.title;
     loginScreen.classList.add('hidden');
     quizScreen.classList.remove('hidden');
     
@@ -65,7 +104,7 @@ function startTest() {
     document.addEventListener("visibilitychange", handleVisibilityChange);
     window.addEventListener("beforeunload", handleBeforeUnload);
     window.addEventListener("pagehide", handlePageClose);
-    window.addEventListener("blur", handleWindowBlur); 
+    window.addEventListener("blur", handleWindowBlur);
 
     loadQuestion();
 }
@@ -107,7 +146,6 @@ function loadQuestion() {
     questionText.innerText = currentQ.question;
     questionTracker.innerText = `Питання ${currentQuestionIndex + 1} з ${questions.length}`;
 
-    // Перевіряємо, чи є картинка до цього питання
     if (currentQ.image) {
         questionImage.src = currentQ.image;
         questionImage.classList.remove('hidden');
@@ -165,6 +203,7 @@ function sendDataToSheet(finalScoreText) {
         body: JSON.stringify({
             name: studentData.name,
             class: studentData.class,
+            test: studentData.testTitle,
             score: finalScoreText,
             total: questions.length
         })
@@ -186,7 +225,7 @@ function showResults(reason) {
     quizScreen.classList.add('hidden');
     resultScreen.classList.remove('hidden');
     
-    document.getElementById('student-result-info').innerText = `${studentData.name} (${studentData.class} клас)`;
+    document.getElementById('student-result-info').innerText = `${studentData.name} (${studentData.class} клас) — ${studentData.testTitle}`;
     const scoreElement = document.getElementById('score');
 
     if (reason === "Завершено") {
