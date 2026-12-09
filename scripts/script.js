@@ -6,6 +6,10 @@ const AVAILABLE_TESTS = [
         file: "questions/Class8Section2.json"
     },
     {
+        title: "9 клас: Розділ 3. Структурування інформації",
+        file: "questions/Access_Structuring_Information.json"
+    },
+    {
         title: "10 клас: Шифрування даних (Цезар та Віженер)",
         file: "questions/encryption10.json"
     },
